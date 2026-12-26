@@ -1,5 +1,16 @@
 [
  {
+  "date": "2026-12-25",
+  "items": [
+   "A new look, in step with GymTracker: a top bar with you on the left and your account on the right, Home leads with a tile for every screen, and the font, theme and sync now sit together in Settings.",
+   "Mark the athlete who is you (Athletes, This is me). The app opens on you, and scale readings from your AI runner join your measurements.",
+   "Every pose is open to every athlete. Your division routine still comes first, and Mirror still calls it in order.",
+   "New appearance views to track over time: face front and side, skin close-up, back and shoulders, hands, palms, feet, soles, hair. The AI judge reads them for skin, leanness, swelling and veins.",
+   "Measurements match GymTracker: the same sites (neck, chest, waist, hips, biceps, thigh, calf, shoulders, forearm, wrist, ankle), shown in the units you chose for every app. Older left and right arm and thigh entries show as their average.",
+   "Timelapse, rebuilt: up to three poses side by side, any date range, a length of 15, 30 or 60 seconds, fades between photos, weight and body fat on each frame, and saving as video or GIF with a progress bar and Cancel. Photos that were never analysed are lined up by the body too."
+  ]
+ },
+ {
   "date": "2026-11-22",
   "items": [
    "Sync no longer overwrites: each athlete, photo, analysis and measurement is merged on its own, so the newest change wins and something you delete on one device stays deleted on the others. An old phone that was offline for a week can no longer undo newer work.",

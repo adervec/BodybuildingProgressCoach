@@ -1,8 +1,8 @@
 {
-  "schema": 2,
+  "schema": 3,
   "localStorage": ["bpc.*", "bpc-*", "ls.*"],
   "indexedDB": ["living-sculpture", "ls-sync"],
-  "drive": ["living-sculpture-sync.json", "living-sculpture-data.json"],
+  "drive": ["living-sculpture-sync.json", "living-sculpture-data.json", "shared-body.json"],
   "caches": [],
-  "export": "Backup > Sync & backup > Download a backup file"
+  "export": "Settings > Sync and backup > Download a backup file"
 }

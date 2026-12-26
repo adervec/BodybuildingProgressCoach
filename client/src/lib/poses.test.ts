@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_POSES, CATEGORIES, posesForCategory, findPose, poseLabel } from './poses';
+import { ALL_POSES, CATEGORIES, posesForCategory, findPose, poseLabel, poseGroups } from './poses';
 import { renderPoseSVG } from './poseDiagram';
 
 describe('pose library', () => {
@@ -28,8 +28,17 @@ describe('pose library', () => {
     expect(posesForCategory('womens_bodybuilding')).toHaveLength(8);
   });
 
-  it('renders a reference diagram for every pose', () => {
-    for (const p of ALL_POSES) {
+  it('opens every pose to every athlete: the routine first, then the rest, no pose twice', () => {
+    for (const c of ['men_bodybuilding', 'bikini'] as const) {
+      const flat = poseGroups(c).flatMap((g) => g.poses.map((p) => p.id));
+      expect(flat.slice(0, posesForCategory(c).length)).toEqual(posesForCategory(c).map((p) => p.id));
+      expect(new Set(flat).size).toBe(flat.length);
+      expect(new Set(flat)).toEqual(new Set(ALL_POSES.map((p) => p.id)));
+    }
+  });
+
+  it('renders a reference diagram for every stage pose (appearance views have none)', () => {
+    for (const p of ALL_POSES.filter((x) => x.group !== 'look')) {
       const svg = renderPoseSVG(p.id);
       expect(svg, p.id).toContain('<svg');
     }

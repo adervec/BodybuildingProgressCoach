@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../state/store';
 import { api } from '../api';
-import { posesForCategory } from '../lib/poses';
+import { posesForCategory, poseGroups } from '../lib/poses';
 import type { PoseDef } from '../lib/poses';
 import { analyzePose, SKELETON } from '../lib/geometry';
 import { detectPoseVideo, type DetectResult } from '../lib/poseDetect';
@@ -49,7 +49,9 @@ interface LiveScores {
 /** Live posing practice: your camera as a smart mirror with real-time scoring. */
 export function Mirror() {
   const { current, toast, refreshAthletes } = useApp();
-  const poses = current ? posesForCategory(current.category) : [];
+  // Any stage pose can be practised; the division's routine comes first and is what Routine mode calls.
+  const routineCount = current ? posesForCategory(current.category).length : 0;
+  const poses = current ? poseGroups(current.category).flatMap((g) => g.poses).filter((p) => p.group !== 'look') : [];
   const [poseIdx, setPoseIdx] = useState(0);
   const pose: PoseDef | undefined = poses.length ? poses[poseIdx % poses.length] : undefined;
   const [on, setOn] = useState(false);
@@ -158,9 +160,18 @@ export function Mirror() {
     }
   }
 
+  // While the camera runs this is an activity: background sync waits and the screen stays on (standards 34, 37).
+  useEffect(() => {
+    if (!on) return;
+    const appFont = (window as unknown as { appFont?: { cloud?: { hold?: (what: string) => () => void } } }).appFont;
+    const cloud = appFont?.cloud;
+    const release = cloud?.hold ? cloud.hold('posing practice') : () => {};
+    return release;
+  }, [on]);
+
   // Routine mode: auto-advance through the division's mandatories, like a judge's call-outs.
   useEffect(() => {
-    if (!on || !routine || poses.length < 2) {
+    if (!on || !routine || routineCount < 2) {
       setCountdown(null);
       return;
     }
@@ -169,14 +180,14 @@ export function Mirror() {
       setCountdown((c) => {
         if (c == null) return c;
         if (c <= 1) {
-          setPoseIdx((i) => (i + 1) % poses.length);
+          setPoseIdx((i) => (i + 1) % routineCount);
           return holdSecs;
         }
         return c - 1;
       });
     }, 1000);
     return () => clearInterval(iv);
-  }, [on, routine, holdSecs, poses.length]);
+  }, [on, routine, holdSecs, routineCount]);
 
   // Call the pose aloud whenever the routine advances.
   useEffect(() => {
@@ -263,19 +274,21 @@ export function Mirror() {
   return (
     <div>
       <PageHead
-        kicker={t('Mirror')}
-        title={t('Live posing practice')}
-        lede={t('Your camera becomes a scoring mirror: hit the pose, watch symmetry and reference-form track in real time, and save the best frame straight into your library. Routine mode calls each pose aloud and can save a frame at the end of every hold — prop the phone up and run your whole round hands-free. Everything runs on this device; the video never leaves it.')}
+        title={t('Mirror')}
+        lede={t('Your camera as a mirror that scores you live. Hit the pose and watch symmetry and form, then save the best frame. Routine mode calls each pose of your division aloud and can save a frame after every hold. The video never leaves this device.')}
       />
 
       <div className="grid" style={{ gridTemplateColumns: '300px 1fr', gap: 24, alignItems: 'start' }}>
         <div className="stack" style={{ gap: 16 }}>
           <div className="card">
-            <p className="kicker" style={{ marginBottom: 10 }}>{t('Pose')}</p>
-            <select value={poseIdx % Math.max(poses.length, 1)} onChange={(e) => setPoseIdx(Number(e.target.value))} style={{ width: '100%' }}>
-              {poses.map((p, i) => (
-                <option key={p.id} value={i}>{p.label}</option>
-              ))}
+            <p className="card-title" style={{ marginBottom: 10 }}>{t('Pose')}</p>
+            <select data-tiles="" value={poseIdx % Math.max(poses.length, 1)} onChange={(e) => setPoseIdx(Number(e.target.value))} style={{ width: '100%' }}>
+              <optgroup label={t('Your routine')}>
+                {poses.slice(0, routineCount).map((p, i) => <option key={p.id} value={i}>{p.label}</option>)}
+              </optgroup>
+              <optgroup label={t('Other poses')}>
+                {poses.slice(routineCount).map((p, i) => <option key={p.id} value={i + routineCount}>{p.label}</option>)}
+              </optgroup>
             </select>
             {pose && <div style={{ marginTop: 12 }}><PoseDiagram poseId={pose.id} maxWidth={170} /></div>}
             {pose && (
@@ -291,7 +304,7 @@ export function Mirror() {
           </div>
 
           <div className="card">
-            <p className="kicker" style={{ marginBottom: 10 }}>{t('Routine')}</p>
+            <p className="card-title" style={{ marginBottom: 10 }}>{t('Routine')}</p>
             <label className="row" style={{ gap: 8, marginBottom: 10, cursor: 'pointer' }}>
               <input type="checkbox" checked={routine} style={{ width: 'auto' }} onChange={(e) => setRoutine(e.target.checked)} />
               <span className="tiny">{t("Auto-advance through all {n} poses — judge's call-outs", { n: poses.length })}</span>
@@ -311,10 +324,10 @@ export function Mirror() {
           </div>
 
           <div className="card">
-            <p className="kicker" style={{ marginBottom: 10 }}>{t('Live score')}</p>
+            <p className="card-title" style={{ marginBottom: 10 }}>{t('Live score')}</p>
             {live ? (
               <>
-                <BigScore value={live.form} caption={live.form == null ? t('Pose not geometrically scored — watch symmetry') : t('Form (live)')} />
+                <BigScore value={live.form} caption={live.form == null ? t('This pose has no form score. Watch symmetry') : t('Form (live)')} />
                 <div style={{ marginTop: 14 }}>
                   <ScoreBar label={t('Symmetry')} value={live.symmetry} />
                   <ScoreBar label={t('Reference-form')} value={live.ref} />

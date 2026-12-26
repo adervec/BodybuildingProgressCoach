@@ -11,7 +11,7 @@ import { localDay } from '../../../server/src/lib/localDay';
 
 async function confirmErase(toast: (m: string) => void) {
   const ok = window.confirm(
-    t('Erase everything this app stores on this device — athletes, photos, video, analyses, measurements and settings?') +
+    t('Erase everything this app stores on this device: athletes, photos, videos, analyses, measurements and settings?') +
       '\n\n' +
       t('Cloud sync is disconnected. Your cloud copy is NOT touched, so you can restore from it later.') +
       '\n\n' +
@@ -80,7 +80,7 @@ export function Backup() {
     run('sync', async () => {
       const r = await syncOnce({ media: cfg.media, onProgress });
       const m = r.media ? ' · ' + t('media ↑{up} ↓{down}', { up: r.media.uploaded, down: r.media.downloaded }) : '';
-      return (r.pulled ? t('Synced — brought in changes from your other devices') : t('Synced — already up to date')) + m;
+      return (r.pulled ? t('Synced. Changes from your other devices are in.') : t('Synced. Already up to date.')) + m;
     });
 
   const restoreFile = (f: File) =>
@@ -90,25 +90,24 @@ export function Backup() {
       const bundle = parseJSON ? parseJSON(text, 512e6) : JSON.parse(text);
       if (!bundle) throw new Error(t('Not a Living Sculpture backup file.'));
       await store.importBundle(bundle);
-      return t('Restored — anything already here was kept');
+      return t('Restored. Anything already here was kept.');
     });
 
   return (
     <div>
       <PageHead
-        kicker={t('Backup')}
-        title={t('Sync & backup')}
+        title={t('Sync and backup')}
         lede={
           IS_STATIC
-            ? t('This version keeps everything inside this browser, so backing up isn’t optional housekeeping — it’s how your work survives a cleared cache or a new device.')
-            : t('Your photos, analyses and measurements live in one folder on this machine. Copy them somewhere safe — and keep two devices in step — without any of it passing through a server of ours.')
+            ? t('This version keeps everything in this browser. Sync or download a backup so your work survives a cleared browser or a new phone.')
+            : t('Your photos, analyses and measurements live in one folder on this computer. Sync keeps your devices in step through your own cloud.')
         }
       />
 
       {IS_STATIC && (
         <p className="banner" style={{ marginBottom: 18 }}>
           <b>{t('Browser-only build.')}</b>{' '}
-          {t('Your data lives in this browser’s storage on this device — clearing site data erases it. Back up here, and use the same backup to move between devices.')}
+          {t('Your data lives in this browser on this device, and clearing site data erases it. Sync, or download a backup file, to keep it safe.')}
           {storage && storage.quota > 0 && (
             <>
               {' '}
@@ -128,7 +127,7 @@ export function Backup() {
 
       <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 22, alignItems: 'start' }}>
         <div className="card">
-          <p className="kicker" style={{ marginBottom: 14 }}>{t('Cloud')}</p>
+          <p className="card-title" style={{ marginBottom: 14 }}>{t('Cloud')}</p>
           <p className="tiny muted" style={{ marginBottom: 12 }}>
             {c
               ? t('Syncs with {cloud}, the cloud you chose for all these apps on the hub.', { cloud: c.label() })
@@ -137,7 +136,7 @@ export function Backup() {
 
           <label className="row" style={{ gap: 8, marginBottom: 10, cursor: 'pointer' }}>
             <input type="checkbox" checked={!!cfg.media} style={{ width: 'auto' }} onChange={(e) => save({ ...cfg, media: e.target.checked })} />
-            <span className="tiny">{t('Include photos & video (large — without this only your data syncs)')}</span>
+            <span className="tiny">{t('Include photos and videos (large: without this only your data syncs)')}</span>
           </label>
           <label className="row" style={{ gap: 8, marginBottom: 16, cursor: 'pointer' }}>
             <input type="checkbox" checked={!!cfg.auto} style={{ width: 'auto' }} onChange={(e) => save({ ...cfg, auto: e.target.checked })} />
@@ -177,10 +176,9 @@ export function Backup() {
         </div>
 
         <div className="card">
-          <p className="kicker" style={{ marginBottom: 14 }}>{t('What travels')}</p>
+          <p className="card-title" style={{ marginBottom: 14 }}>{t('What travels')}</p>
           <p style={{ fontSize: 14, color: 'var(--text-dim)', marginBottom: 12 }}>
-            {t('Sync writes to a')} <b>{t('private app folder')}</b>{' '}
-            {t('— a hidden area of your cloud that only these apps can read. It can’t see the rest of your files, and your photos never touch a server of ours: your browser talks to your cloud directly.')}
+            {t('Sync writes to a private app folder: a hidden area of your cloud that only these apps can read. It cannot see the rest of your files, and your photos never pass through a server of ours. Your browser talks to your cloud directly.')}
           </p>
           <table className="data">
             <tbody>
@@ -190,14 +188,14 @@ export function Backup() {
             </tbody>
           </table>
           <p className="tiny muted" style={{ marginTop: 14 }}>
-            {t('Sync merges record by record: the newest change to each athlete, photo, analysis or measurement wins, and a deletion on one device stays deleted on the others. No device ever overwrites newer data with an older copy. Media files are immutable, so they’re only ever copied to the side that’s missing them.')}
+            {t('Sync merges record by record: the newest change to each athlete, photo, analysis or measurement wins, and a deletion on one device stays deleted on the others. No device ever overwrites newer data with an older copy. A photo never changes once saved, so it is only ever copied to the side that does not have it.')}
           </p>
         </div>
       </div>
 
       {IS_STATIC && (
         <div className="card" style={{ marginTop: 22 }}>
-          <p className="kicker" style={{ marginBottom: 10 }}>{t('Erase this device')}</p>
+          <p className="card-title" style={{ marginBottom: 10 }}>{t('Erase this device')}</p>
           <p className="tiny muted" style={{ marginBottom: 12 }}>
             {t('Removes everything this app keeps in this browser and disconnects sync. Your cloud copy is not touched. Other apps on this site keep their data.')}
           </p>

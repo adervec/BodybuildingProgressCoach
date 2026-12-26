@@ -17,6 +17,8 @@ export interface Athlete {
   height_cm: number | null;
   notes: string | null;
   created_at: string;
+  /** The athlete who is the reader ("me"). The server stores 0/1, the browser build true/false. */
+  is_me?: boolean | number;
   media_count?: number;
   comp_count?: number;
   latest_thumb?: string | null;

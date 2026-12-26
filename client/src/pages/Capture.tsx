@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../state/store';
 import { api } from '../api';
 import type { MediaAsset } from '../lib/types';
-import { posesForCategory, poseLabel } from '../lib/poses';
+import { poseGroups, poseLabel } from '../lib/poses';
+import { PoseSelect } from '../components/PoseSelect';
 import { PageHead, EmptyState } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { shortDate, todayISO } from '../lib/format';
@@ -20,7 +21,8 @@ interface QueueItem {
 
 export function Capture() {
   const { current, toast, refreshAthletes } = useApp();
-  const poses = current ? posesForCategory(current.category) : [];
+  // every pose and appearance view, the division's routine first (nothing is locked to men or women)
+  const poses = current ? poseGroups(current.category).flatMap((g) => g.poses) : [];
   const [files, setFiles] = useState<File[]>([]);
   const [pose, setPose] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -110,9 +112,8 @@ export function Capture() {
   return (
     <div>
       <PageHead
-        kicker={t('Capture')}
-        title={t('Photos & video')}
-        lede={t('Add current and historical shots. Tag each with the pose and the date it was actually taken so progress lines up honestly over time.')}
+        title={t('Capture')}
+        lede={t('Add photos and videos, old and new. Tag each with the pose or view, and keep the day it was taken, so progress lines up over time.')}
       />
 
       <DropZone
@@ -121,9 +122,9 @@ export function Capture() {
       >
       <div className="grid" style={{ gridTemplateColumns: '380px 1fr', gap: 24, alignItems: 'start' }}>
         <form className="card" onSubmit={doUpload}>
-          <p className="kicker" style={{ marginBottom: 16 }}>{t('Upload')}</p>
+          <p className="card-title" style={{ marginBottom: 16 }}>{t('Upload')}</p>
           <p className="drop-hint">
-            {t('Drag photos or video anywhere on this page — or')}
+            {t('Drag photos or videos anywhere on this page, or')}
             <button type="button" className="btn sm" style={{ margin: 0, marginInlineStart: 8 }} onClick={() => fileRef.current?.click()}>
               {t('browse…')}
             </button>
@@ -140,14 +141,7 @@ export function Capture() {
           </label>
           <label className="field">
             <span className="lab">{t('Pose')}</span>
-            <select value={pose} onChange={(e) => setPose(e.target.value)}>
-              <option value="">{t('— untagged —')}</option>
-              {poses.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <PoseSelect category={current?.category} value={pose} onChange={setPose} empty={t('Untagged')} />
           </label>
           <label className="field">
             <span className="lab">{t('Date taken')}</span>
@@ -162,7 +156,7 @@ export function Capture() {
             {dateSrc !== 'manual' && (
               <span className="tiny muted">
                 {dateSrc === 'exif'
-                  ? t('Read from the photo’s EXIF — the day it was actually shot.')
+                  ? t('Read from the photo itself: the day it was taken.')
                   : t('No EXIF in this file; using its last-modified date. Correct it if you know better.')}
               </span>
             )}
@@ -194,7 +188,7 @@ export function Capture() {
             {progress != null ? t('Uploading {p}%', { p: progress }) : files.length > 1 ? t('Upload {n} files', { n: files.length }) : t('Upload')}
           </button>
           <p className="tiny muted" style={{ marginTop: 12 }}>
-            {t('Photos stay on your machine. If you have connected a cowork folder (Dashboard), posing photos also go into that folder for your AI judge, downsized and with location data removed; you can switch that off there.')}
+            {t('Photos stay on this device. When sending photos to the AI judge is on (Home), posing and appearance photos also go to your private cloud folder for it, downsized and with location data removed.')}
           </p>
         </form>
 
@@ -204,7 +198,7 @@ export function Capture() {
             if (!items.length) return null;
             return (
               <section key={p.id} style={{ marginBottom: 22 }}>
-                <p className="kicker" style={{ marginBottom: 10 }}>{p.label} · {items.length}</p>
+                <p className="card-title" style={{ marginBottom: 8 }}>{p.label} · {items.length}</p>
                 <div className="media-grid">
                   {items.map((m) => (
                     <MediaTile key={m.id} m={m} onDelete={() => del(m)} onGrab={() => setGrab(m)} />
@@ -218,10 +212,10 @@ export function Capture() {
             if (!untagged.length) return null;
             return (
               <section style={{ marginBottom: 22 }}>
-                <p className="kicker" style={{ marginBottom: 10 }}>{t('Untagged · {n}', { n: untagged.length })}</p>
+                <p className="card-title" style={{ marginBottom: 8 }}>{t('Untagged · {n}', { n: untagged.length })}</p>
                 <div className="media-grid">
                   {untagged.map((m) => (
-                    <MediaTile key={m.id} m={m} poses={poses} onDelete={() => del(m)} onGrab={() => setGrab(m)} onRetag={reload} />
+                    <MediaTile key={m.id} m={m} category={current?.category} onDelete={() => del(m)} onGrab={() => setGrab(m)} onRetag={reload} />
                   ))}
                 </div>
               </section>
@@ -229,7 +223,7 @@ export function Capture() {
           })()}
           {media.length === 0 && (
             <EmptyState title={t('Nothing captured yet')}>
-              {t('Drag a photo or video onto this page — or use the form. Photos keep the date they were shot, read from their own EXIF.')}
+              {t('Drag a photo or video onto this page, or use the form. Photos keep the day they were taken.')}
             </EmptyState>
           )}
         </div>
@@ -255,13 +249,13 @@ export function Capture() {
 
 function MediaTile({
   m,
-  poses,
+  category,
   onDelete,
   onGrab,
   onRetag,
 }: {
   m: MediaAsset;
-  poses?: { id: string; label: string }[];
+  category?: import('../lib/types').Category | null;
   onDelete: () => void;
   onGrab: () => void;
   onRetag?: () => void;
@@ -287,24 +281,20 @@ function MediaTile({
           <Icon name="trash" size={13} />
         </button>
       </div>
-      {poses && onRetag && (
-        <select
-          style={{ position: 'absolute', bottom: 28, insetInlineStart: 6, insetInlineEnd: 6, width: 'auto', fontSize: 11, padding: '3px 6px' }}
-          defaultValue=""
-          onChange={async (e) => {
-            await api.media.update(m.id, { pose_type: e.target.value });
-            onRetag();
-          }}
-        >
-          <option value="" disabled>
-            {t('tag pose…')}
-          </option>
-          {poses.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+      {category !== undefined && onRetag && (
+        <div style={{ position: 'absolute', bottom: 28, insetInlineStart: 6, insetInlineEnd: 6 }}>
+          <PoseSelect
+            category={category}
+            value=""
+            empty={t('Tag pose…')}
+            style={{ fontSize: 13, minHeight: 36, padding: '4px 6px' }}
+            onChange={async (id) => {
+              if (!id) return;
+              await api.media.update(m.id, { pose_type: id });
+              onRetag();
+            }}
+          />
+        </div>
       )}
     </div>
   );
@@ -325,7 +315,7 @@ function FrameGrabber({ media, onClose, onCaptured }: { media: MediaAsset; onClo
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', display: 'grid', placeItems: 'center', zIndex: 9000 }} onClick={onClose}>
       <div className="card solid" style={{ maxWidth: 720, width: '92%' }} onClick={(e) => e.stopPropagation()}>
         <div className="row spread" style={{ marginBottom: 12 }}>
-          <p className="kicker">{t('Capture a frame — {pose}', { pose: poseLabel(media.pose_type) })}</p>
+          <p className="card-title">{t('Save a frame: {pose}', { pose: poseLabel(media.pose_type) })}</p>
           <button className="btn sm" onClick={onClose}>{t('Close')}</button>
         </div>
         <video ref={videoRef} src={media.url} controls style={{ width: '100%', borderRadius: 4 }} />

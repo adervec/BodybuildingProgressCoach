@@ -1,153 +1,85 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { createElement, useEffect, useRef } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../state/store';
 import { categoryLabel } from '../lib/poses';
 import { Icon } from './Icon';
-import { DisclaimerNotice, openDisclaimer } from './DisclaimerNotice';
+import { DisclaimerNotice } from './DisclaimerNotice';
 import { thumbSrc } from '../api';
-import { savedOrientation, saveOrientation, applyOrientation, type OrientationMode } from '../lib/orientation';
+import { applyOrientation, savedOrientation } from '../lib/orientation';
 import { t } from '../lib/i18n';
 
-// Nav labels stay English here (module load); translate where shown: t(n.label).
-// i18n-keys: Dashboard | Capture | Pose Studio | Mirror | Physique | Compare | Timelapse | Guides | Athletes | Backup
-const NAV = [
-  { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/capture', label: 'Capture', icon: 'capture' },
-  { to: '/pose', label: 'Pose Studio', icon: 'pose' },
-  { to: '/mirror', label: 'Mirror', icon: 'camera' },
-  { to: '/physique', label: 'Physique', icon: 'physique' },
-  { to: '/compare', label: 'Compare', icon: 'compare' },
-  { to: '/timelapse', label: 'Timelapse', icon: 'timelapse' },
-  { to: '/guides', label: 'Guides', icon: 'guide' },
-  { to: '/athletes', label: 'Athletes', icon: 'athletes' },
-  { to: '/backup', label: 'Backup', icon: 'download' },
+// GymTracker's shell: a fixed top bar (who, the app, the account; then back and the screen's name),
+// no sidebar. Home leads with a tile per screen (see Dashboard), so every screen is one tap away.
+// Screen names stay English here (module load); translate where shown: t(s.label).
+// i18n-keys: Home | Capture | Pose Studio | Mirror | Physique | Compare | Timelapse | Guides | Athletes | Settings
+export const SCREENS = [
+  { to: '/', label: 'Home', icon: 'dashboard', emoji: '🏠' },
+  { to: '/capture', label: 'Capture', icon: 'capture', emoji: '📷' },
+  { to: '/pose', label: 'Pose Studio', icon: 'pose', emoji: '🧍' },
+  { to: '/mirror', label: 'Mirror', icon: 'camera', emoji: '🪞' },
+  { to: '/physique', label: 'Physique', icon: 'physique', emoji: '📏' },
+  { to: '/compare', label: 'Compare', icon: 'compare', emoji: '↔️' },
+  { to: '/timelapse', label: 'Timelapse', icon: 'timelapse', emoji: '🎞' },
+  { to: '/guides', label: 'Guides', icon: 'guide', emoji: '📖' },
+  { to: '/athletes', label: 'Athletes', icon: 'athletes', emoji: '👥' },
+  { to: '/settings', label: 'Settings', icon: 'download', emoji: '⚙️' },
 ];
 
 export function Layout() {
-  const { athletes, current, selectAthlete, aiEnabled, aiModel, toast } = useApp();
+  const { current, me } = useApp();
   const navigate = useNavigate();
-  const initials = current?.name?.trim()?.[0]?.toUpperCase() ?? '—';
-
-  // The content pane is the scroll container now, so a route change must reset it —
-  // the browser only does this for body scrolling.
-  const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
-  useEffect(() => {
-    mainRef.current?.scrollTo(0, 0);
-  }, [pathname]);
+  const screen = SCREENS.find((s) => s.to === pathname) ?? SCREENS[0];
+  const home = pathname === '/';
 
-  // On phones the sidebar collapses to an icon rail; `navOpen` expands it into a drawer.
-  const [navOpen, setNavOpen] = useState(false);
-  useEffect(() => {
-    if (!navOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen]);
+  // the page scrolls; a new screen starts at the top
+  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => void applyOrientation(savedOrientation()), []); // startup: browsers that can't lock ignore it
 
-  const [orient, setOrient] = useState<OrientationMode>(() => savedOrientation());
+  // The account picture (font.js) opens the sync settings.
+  const bar = useRef<HTMLElement>(null);
   useEffect(() => {
-    applyOrientation(orient); // startup: apply silently; browsers that can't lock just ignore it
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  async function changeOrient(mode: OrientationMode) {
-    setOrient(mode);
-    saveOrientation(mode);
-    const ok = await applyOrientation(mode);
-    if (!ok && mode !== 'auto') toast(t('Saved — this browser can’t lock rotation. It applies in the installed app (Android).'));
-  }
+    const el = bar.current;
+    const go = () => navigate('/settings');
+    el?.addEventListener('app-account-click', go);
+    return () => el?.removeEventListener('app-account-click', go);
+  }, [navigate]);
 
+  const initials = current?.name?.trim()?.[0]?.toUpperCase() ?? '?';
   return (
     <div className="app-shell">
-      {navOpen && <div className="nav-veil" onClick={() => setNavOpen(false)} />}
-      <aside className={navOpen ? 'sidebar open' : 'sidebar'}>
-        <button
-          type="button"
-          className="nav-toggle"
-          aria-label={navOpen ? t('Close menu') : t('Open menu')}
-          aria-expanded={navOpen}
-          onClick={() => setNavOpen((o) => !o)}
-        >
-          {navOpen ? '✕' : '☰'}
-        </button>
-        <div className="brand">
-          Living Sculpture
-          <div className="sub">{t('Progress Coach')}</div>
+      <header className="topbar" ref={bar}>
+        <div className="topbar-brand">
+          <Link to="/athletes" className="who" title={t('Athletes')}>
+            <span className="avatar sm">{current?.latest_thumb ? <img src={thumbSrc(current.latest_thumb)} alt="" /> : initials}</span>
+            <span className="who-text">
+              <span className="who-name">{current?.name ?? t('No athlete')}</span>
+              <span className="who-cat">
+                {!current ? t('Pick or add one') : current.id === me?.id ? t('Me · {division}', { division: categoryLabel(current.category) }) : categoryLabel(current.category)}
+              </span>
+            </span>
+          </Link>
+          <Link to="/" className="brand">Living Sculpture</Link>
+          <span className="acct">{createElement('app-account')}</span>
         </div>
-
-        <div className="athlete-switch">
-          <div className="who">
-            <div className="avatar">
-              {current?.latest_thumb ? <img src={thumbSrc(current.latest_thumb)} alt="" /> : initials}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div className="name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {current?.name ?? t('No athlete')}
-              </div>
-              <div className="cat">{current ? categoryLabel(current.category) : t('select a profile')}</div>
-            </div>
-          </div>
-          {athletes.length > 0 && (
-            <select
-              style={{ marginTop: 10 }}
-              value={current?.id ?? ''}
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                selectAthlete(id);
-                setNavOpen(false);
-                navigate('/');
-              }}
-            >
-              {athletes.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <nav>
-          <ul className="nav-links">
-            {NAV.map((n) => (
-              <li key={n.to}>
-                <NavLink
-                  to={n.to}
-                  end={n.end}
-                  title={t(n.label)}
-                  className={({ isActive }) => (isActive ? 'active' : '')}
-                  onClick={() => setNavOpen(false)}
-                >
-                  <Icon name={n.icon} className="ic" />
-                  <span className="nav-label">{t(n.label)}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div className="side-extras" style={{ marginTop: 'auto' }}>
-          <label className="field" style={{ marginBottom: 12 }}>
-            <span className="lab">{t('Orientation')}</span>
-            <select value={orient} onChange={(e) => changeOrient(e.target.value as OrientationMode)}>
-              <option value="portrait">{t('Portrait')}</option>
-              <option value="landscape">{t('Landscape')}</option>
-              <option value="auto">{t('Auto-rotate')}</option>
-            </select>
-          </label>
-          <div className="pill" style={{ borderColor: aiEnabled ? 'var(--accent)' : 'var(--line)' }}>
-            <Icon name="ai" size={11} /> {aiEnabled ? t('AI on') : t('AI off')}
-          </div>
-          {aiEnabled && <div className="tiny muted" style={{ marginTop: 6, fontFamily: 'var(--mono)' }}>{aiModel}</div>}
-          <div className="legal-links">
-            <button type="button" onClick={openDisclaimer}>
-              {t('Disclaimer & privacy')}
+        <div className="topbar-ctrl">
+          {!home ? (
+            <button type="button" className="nav-back" onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))} aria-label={t('Back')}>
+              ◀
             </button>
-          </div>
+          ) : (
+            <span className="nav-back-space" />
+          )}
+          <span className="topbar-title">
+            {!home && <Link to="/">{t('Home')}</Link>}
+            {!home && <span className="crumb-sep">›</span>}
+            <b>{t(screen.label)}</b>
+          </span>
+          <Link to="/settings" className="nav-gear" aria-label={t('Settings')}>⚙️</Link>
         </div>
-      </aside>
+      </header>
 
-      <main ref={mainRef} className="content">
+      <main className="content">
         <div className="content-inner">
           <Outlet />
         </div>
@@ -158,11 +90,11 @@ export function Layout() {
   );
 }
 
-export function PageHead({ kicker, title, lede }: { kicker?: string; title: string; lede?: string }) {
+/** A screen's heading: short, with an optional one-sentence hint under it. */
+export function PageHead({ title, lede }: { kicker?: string; title: string; lede?: string }) {
   return (
     <header className="page-head">
-      {kicker && <p className="kicker" style={{ marginBottom: 12 }}>{kicker}</p>}
-      <h1 className="display">{title}</h1>
+      <h1>{title}</h1>
       {lede && <p className="lede">{lede}</p>}
     </header>
   );
@@ -172,11 +104,9 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   return (
     <div className="empty">
       <div className="glyph">
-        <Icon name="capture" size={40} />
+        <Icon name="capture" size={32} />
       </div>
-      <h3 className="display" style={{ fontSize: 22, marginBottom: 8 }}>
-        {title}
-      </h3>
+      <h3 style={{ marginBottom: 6 }}>{title}</h3>
       <p>{children}</p>
     </div>
   );

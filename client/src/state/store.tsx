@@ -7,6 +7,8 @@ import { startAutoSync } from '../lib/sync/syncManager';
 interface AppState {
   athletes: Athlete[];
   current: Athlete | null;
+  /** The athlete marked as the reader, if any. */
+  me: Athlete | null;
   aiEnabled: boolean;
   aiModel: string;
   loading: boolean;
@@ -42,7 +44,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAthletes(list);
         setAiEnabled(status.ai.enabled);
         setAiModel(status.ai.model);
-        setCurrentId((prev) => (prev && list.some((a) => a.id === prev) ? prev : list[0]?.id ?? null));
+        // Start on the last athlete viewed, else the one marked as me, else the first.
+        setCurrentId((prev) => (prev && list.some((a) => a.id === prev) ? prev : (list.find((a) => a.is_me) ?? list[0])?.id ?? null));
       } catch {
         /* surfaced by pages */
       } finally {
@@ -52,6 +55,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const current = useMemo(() => athletes.find((a) => a.id === currentId) ?? null, [athletes, currentId]);
+  const me = useMemo(() => athletes.find((a) => a.is_me) ?? null, [athletes]);
 
   // The page theme: the reader's choice from the shared list, or (System) the device's dark/light.
   useEffect(followTheme, []);
@@ -71,7 +75,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (toast as unknown as { _t?: number })._t = window.setTimeout(() => setToastMsg(null), 3200);
   }, []);
 
-  const value: AppState = { athletes, current, aiEnabled, aiModel, loading, refreshAthletes, selectAthlete, toast };
+  const value: AppState = { athletes, current, me, aiEnabled, aiModel, loading, refreshAthletes, selectAthlete, toast };
 
   return (
     <Ctx.Provider value={value}>

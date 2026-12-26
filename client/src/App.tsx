@@ -1,4 +1,4 @@
-import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './state/store';
 import { IS_STATIC } from './api';
 import { Layout } from './components/Layout';
@@ -11,7 +11,7 @@ import { Physique } from './pages/Physique';
 import { Compare } from './pages/Compare';
 import { Timelapse } from './pages/Timelapse';
 import { Guides } from './pages/Guides';
-import { Backup } from './pages/Backup';
+import { Settings } from './pages/Settings';
 
 // GitHub Pages has no SPA rewrite, so a deep link like /compare would 404 on reload. Hash routing
 // sidesteps that entirely; the self-hosted server does have the rewrite, so it keeps clean URLs.
@@ -32,7 +32,8 @@ export default function App() {
             <Route path="timelapse" element={<Timelapse />} />
             <Route path="guides" element={<Guides />} />
             <Route path="athletes" element={<Athletes />} />
-            <Route path="backup" element={<Backup />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="backup" element={<Navigate to="/settings" replace />} />
           </Route>
         </Routes>
       </Router>

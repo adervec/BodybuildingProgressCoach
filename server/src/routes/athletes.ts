@@ -45,7 +45,10 @@ athletesRouter.get('/:id', (req, res) => {
 athletesRouter.patch('/:id', (req, res) => {
   const existing = qGet<AthleteRow>('SELECT * FROM athletes WHERE id = ?', [Number(req.params.id)]);
   if (!existing) return res.status(404).json({ error: 'not found' });
-  const { name, category, height_cm, notes } = req.body ?? {};
+  const { name, category, height_cm, notes, is_me } = req.body ?? {};
+  // Only one athlete is "me": marking one clears the others.
+  if (is_me === true) qRun('UPDATE athletes SET is_me = 0 WHERE id != ?', [existing.id]);
+  if (typeof is_me === 'boolean') qRun('UPDATE athletes SET is_me = ? WHERE id = ?', [is_me ? 1 : 0, existing.id]);
   qRun('UPDATE athletes SET name = ?, category = ?, height_cm = ?, notes = ? WHERE id = ?', [
     name?.trim() || existing.name,
     VALID_CATEGORIES.has(category) ? category : existing.category,

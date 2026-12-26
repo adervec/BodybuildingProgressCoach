@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../state/store';
 import { api, IS_STATIC } from '../api';
 import type { AiCoaching, Landmark, MediaAsset, PoseMetrics } from '../lib/types';
-import { posesForCategory, findPose, poseLabel } from '../lib/poses';
+import { posesForCategory, findPose, poseLabel, isLook } from '../lib/poses';
+import { PoseSelect } from '../components/PoseSelect';
 import { analyzePose } from '../lib/geometry';
 import { detectPose, loadImage } from '../lib/poseDetect';
 import { PageHead, EmptyState } from '../components/Layout';
@@ -98,7 +99,7 @@ export function PoseStudio() {
       const img = await loadImage(selected.url);
       const res = await detectPose(img);
       if (!res) {
-        toast(t('No body detected — try a clearer, full-body photo.'));
+        toast(t('No body found. Try a clearer photo with the whole body in it.'));
         return;
       }
       const out = analyzePose(res.landmarks, res.width, res.height, pose);
@@ -149,26 +150,27 @@ export function PoseStudio() {
 
   return (
     <div>
-      <PageHead kicker={t('Pose Studio')} title={pose?.label ?? t('Select a pose')} lede={pose?.reveals} />
+      <PageHead title={pose?.label ?? t('Pick a pose')} lede={pose?.reveals} />
 
-      {/* Pose tabs */}
-      <div className="row wrap" style={{ gap: 8, marginBottom: 22 }}>
-        {poses.map((p) => (
-          <button key={p.id} className={`btn sm ${p.id === poseId ? 'primary' : ''}`} onClick={() => setParams({ pose: p.id })}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <label className="field" style={{ maxWidth: 420 }}>
+        <span className="lab">{t('Pose or view')}</span>
+        <PoseSelect category={current?.category} value={poseId} onChange={(id) => setParams({ pose: id })} />
+      </label>
+      {isLook(poseId) && (
+        <p className="banner" style={{ marginBottom: 16 }}>
+          {t('Appearance photos have no body to measure, so there is no form score. The AI judge reads them directly: skin, swelling, vascularity and change over time.')}
+        </p>
+      )}
 
       <div className="grid" style={{ gridTemplateColumns: '300px 1fr', gap: 24, alignItems: 'start' }}>
         {/* Ideal diagram + criteria */}
         <div className="card">
-          <p className="kicker" style={{ marginBottom: 8 }}>{t('Reference form')}</p>
+          <p className="card-title" style={{ marginBottom: 8 }}>{t('Reference form')}</p>
           {pose && <PoseDiagram poseId={pose.id} maxWidth={210} />}
           {pose && (
             <div style={{ marginTop: 16 }}>
               <Criteria label={t('Judge sees')} text={pose.judgeSees} />
-              <p className="kicker" style={{ margin: '14px 0 6px' }}>{t('Execution')}</p>
+              <p className="card-title" style={{ margin: '14px 0 6px' }}>{t('Execution')}</p>
               <ul className="stack" style={{ gap: 6, listStyle: 'none' }}>
                 {pose.cues.map((c, i) => (
                   <li key={i} className="tiny muted" style={{ paddingInlineStart: 14, position: 'relative' }}>
@@ -221,7 +223,7 @@ export function PoseStudio() {
                       </p>
                     )}
                     <div style={review ? { marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' } : undefined}>
-                      <p className="kicker" style={{ marginBottom: 10 }}>{t('Geometry check')}</p>
+                      <p className="card-title" style={{ marginBottom: 10 }}>{t('Geometry check')}</p>
                       {analysis ? (
                         <ScorePanel a={analysis} />
                       ) : (
@@ -236,7 +238,7 @@ export function PoseStudio() {
                   has no server, so there the cowork judge above is the AI read and this card is hidden. */}
               {(aiEnabled || !IS_STATIC) && <div className="card">
                 <div className="row spread" style={{ marginBottom: 10 }}>
-                  <p className="kicker"><Icon name="ai" size={12} /> {t('AI coach')} {aiEnabled ? `· ${aiModel}` : ''}</p>
+                  <p className="card-title"><Icon name="ai" size={12} /> {t('AI coach')} {aiEnabled ? `· ${aiModel}` : ''}</p>
                   {aiEnabled && selected && (
                     <button className="btn sm" onClick={runAi} disabled={aiBusy}>
                       {aiBusy ? t('Thinking…') : ai ? t('Re-analyze') : t('Get AI coaching')}
@@ -269,7 +271,7 @@ export function PoseStudio() {
 function Criteria({ label, text }: { label: string; text: string }) {
   return (
     <div>
-      <p className="kicker" style={{ marginBottom: 4 }}>{label}</p>
+      <p className="card-title" style={{ marginBottom: 4 }}>{label}</p>
       <p className="tiny muted">{text}</p>
     </div>
   );
@@ -281,12 +283,12 @@ function ScorePanel({ a }: { a: LocalAnalysis }) {
     <div>
       <BigScore value={a.form_score} caption={a.form_score == null ? t('Not geometrically scored') : t('Form score')} />
       <div style={{ marginTop: 18 }}>
-        <ScoreBar label={t('Symmetry')} value={a.symmetry_score} hint={t('Left/right balance — reproducible from your landmarks.')} />
+        <ScoreBar label={t('Symmetry')} value={a.symmetry_score} hint={t('Left and right balance, measured from the photo.')} />
         <ScoreBar label={t('Reference-form')} value={a.ref_match_score} hint={t("Closeness of joint angles to the guide's stylized ideal.")} />
       </div>
       {m && (
         <>
-          <div className="row wrap" style={{ gap: 14, marginTop: 14, fontFamily: 'var(--mono)', fontSize: 12 }}>
+          <div className="row wrap" style={{ gap: 14, marginTop: 14, fontSize: 12 }}>
             <Metric label={t('Shoulder : waist')} value={fmt.fixed(m.vTaper, 2)} />
             <Metric label={t('Shoulder width')} value={fmt.fixed(m.shoulderWidth, 2)} />
             <Metric label={t('Hip width')} value={fmt.fixed(m.hipWidth, 2)} />
@@ -294,7 +296,7 @@ function ScorePanel({ a }: { a: LocalAnalysis }) {
           </div>
           <details style={{ marginTop: 12 }}>
             <summary className="tiny mono" style={{ cursor: 'pointer', color: 'var(--accent)' }}>{t('Symmetry detail')}</summary>
-            <div className="tiny muted" style={{ fontFamily: 'var(--mono)', marginTop: 8, lineHeight: 1.8 }}>
+            <div className="tiny muted" style={{ marginTop: 8, lineHeight: 1.8 }}>
               {t('shoulder tilt {shoulder}° · hip tilt {hip}° · arm Δ {arm}° · elbow Δ {elbow}° · leg Δ {leg}°', {
                 shoulder: fmt.number(m.symmetry.shoulderTilt, 1), hip: fmt.number(m.symmetry.hipTilt, 1), arm: fmt.number(m.symmetry.armElevationDiff, 1),
                 elbow: fmt.number(m.symmetry.elbowAngleDiff, 1), leg: fmt.number(m.symmetry.legAngleDiff, 1) })}
@@ -315,7 +317,7 @@ function ReviewPanel({ r }: { r: PoseReview }) {
   return (
     <div>
       <div className="row spread" style={{ marginBottom: 10 }}>
-        <p className="kicker"><Icon name="ai" size={12} /> {t('AI judge')}</p>
+        <p className="card-title"><Icon name="ai" size={12} /> {t('AI judge')}</p>
         <span className="pill solid">{t('grade {grade}', { grade: r.grade })}</span>
       </div>
       {CRITERIA.some((c) => r.scores?.[c] != null) && (
@@ -336,8 +338,8 @@ function ReviewPanel({ r }: { r: PoseReview }) {
       </div>
       <p className="tiny muted" style={{ marginTop: 6 }}>
         {r.fromPhoto
-          ? t('Judged from the photo by your cowork agent. The geometry check below is the app’s own measurement.')
-          : t('Judged from the numbers only (no photo went with that request). The geometry check below is the app’s own measurement.')}
+          ? t('Judged from the photo by your AI runner. The check below is the app’s own measurement.')
+          : t('Judged from the numbers only: no photo went with that request. The check below is the app’s own measurement.')}
       </p>
     </div>
   );
@@ -388,7 +390,7 @@ function AiPanel({ ai }: { ai: AiCoaching }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="kicker" style={{ marginBottom: 6 }}>{title}</p>
+      <p className="card-title" style={{ marginBottom: 6 }}>{title}</p>
       <ul className="stack" style={{ gap: 6, listStyle: 'none', fontSize: 14, color: 'var(--text-dim)' }}>{children}</ul>
     </div>
   );

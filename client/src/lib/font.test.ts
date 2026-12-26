@@ -5,6 +5,6 @@ import { expect, test } from 'vitest';
 
 test('Atkinson Hyperlegible is the default body font and the reader can change it', () => {
   expect(readFileSync('index.html', 'utf8')).toContain('<script src="https://adervec.github.io/font.js"></script>');
-  expect(readFileSync('src/styles/theme.css', 'utf8')).toMatch(/--serif:\s*var\(--app-font,/);
-  expect(readFileSync('src/pages/Dashboard.tsx', 'utf8')).toContain("createElement('app-font-picker')");
+  expect(readFileSync('src/styles/theme.css', 'utf8')).toMatch(/--font:\s*var\(--app-font,/);
+  expect(readFileSync('src/pages/Settings.tsx', 'utf8')).toContain("createElement('app-font-picker')");
 });

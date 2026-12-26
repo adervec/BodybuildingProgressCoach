@@ -31,7 +31,8 @@ export function flatten(bundle: unknown): Doc {
     const ak = athleteKey(a?.name);
     if (!ak) continue;
     const { media, bodycomp, ...fields } = a;
-    doc.athletes.push({ ...fields, id: key(ak), updatedAt: 0 });
+    // is_me is 0/1 on the server and true/false in the browser: one spelling, so the two agree.
+    doc.athletes.push({ ...fields, is_me: !!fields.is_me, id: key(ak), updatedAt: 0 });
     for (const m of (media as Obj[]) ?? []) {
       if (!m?.file_name) continue;
       const { analyses, ...mf } = m;

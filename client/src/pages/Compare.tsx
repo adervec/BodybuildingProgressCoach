@@ -4,6 +4,7 @@ import { useApp } from '../state/store';
 import { api } from '../api';
 import type { MediaAsset, PoseAnalysis } from '../lib/types';
 import { posesForCategory, findPose } from '../lib/poses';
+import { PoseSelect } from '../components/PoseSelect';
 import { PageHead, EmptyState } from '../components/Layout';
 import { LandmarkCanvas } from '../components/LandmarkCanvas';
 import { Delta } from '../components/Score';
@@ -61,14 +62,14 @@ export function Compare() {
 
   return (
     <div>
-      <PageHead kicker={t('Compare')} title={t('Side by side')} lede={t('Hold two dates of the same pose against each other — the numbers move with the picture.')} />
+      <PageHead title={t('Compare')} lede={t('Two days of the same pose or view, side by side, with the numbers for each.')} />
 
-      <div className="row wrap" style={{ gap: 8, marginBottom: 20 }}>
-        {poses.map((p) => (
-          <button key={p.id} className={`btn sm ${p.id === poseId ? 'primary' : ''}`} onClick={() => setParams({ pose: p.id })}>
-            {p.label}
-          </button>
-        ))}
+      <div className="row wrap" style={{ marginBottom: 16 }}>
+        <label className="field" style={{ flex: '1 1 260px', marginBottom: 0 }}>
+          <span className="lab">{t('Pose')}</span>
+          <PoseSelect category={current?.category} value={poseId} onChange={(id) => setParams({ pose: id })} />
+        </label>
+        <Link to={`/timelapse?pose=${poseId}`} className="btn" style={{ alignSelf: 'flex-end' }}>{t('Make a timelapse')}</Link>
       </div>
 
       {media.length < 2 ? (
@@ -81,7 +82,7 @@ export function Compare() {
 
           {/* delta column */}
           <div className="card" style={{ textAlign: 'center' }}>
-            <p className="kicker" style={{ marginBottom: 10 }}>{t('Change')}</p>
+            <p className="card-title" style={{ marginBottom: 10 }}>{t('Change')}</p>
             {span != null && <p className="tiny muted" style={{ marginBottom: 12 }}>{t.n('{n} day', '{n} days', Math.abs(span))}</p>}
             <DeltaRow label={t('Form')} a={gA?.form_score} b={gB?.form_score} />
             <DeltaRow label={t('Symmetry')} a={gA?.symmetry_score} b={gB?.symmetry_score} />
@@ -115,8 +116,8 @@ function Side({
   return (
     <div className="card">
       <div className="row spread" style={{ marginBottom: 10 }}>
-        <p className="kicker">{label}</p>
-        <select value={selId ?? ''} onChange={(e) => onSelect(Number(e.target.value))} style={{ width: 'auto' }}>
+        <p className="card-title">{label}</p>
+        <select data-tiles="" value={selId ?? ''} onChange={(e) => onSelect(Number(e.target.value))} style={{ width: 'auto' }}>
           {media.map((m) => (
             <option key={m.id} value={m.id}>
               {formatDate(m.captured_at)}
@@ -125,7 +126,7 @@ function Side({
         </select>
       </div>
       {full && <LandmarkCanvas imageUrl={full.url} landmarks={g?.landmarks ?? null} height={420} />}
-      <div className="row" style={{ gap: 18, marginTop: 12, fontFamily: 'var(--mono)' }}>
+      <div className="row" style={{ gap: 18, marginTop: 12 }}>
         <Stat label={t('Form')} value={g?.form_score} />
         <Stat label={t('Sym')} value={g?.symmetry_score} />
         <Stat label={t('Sh:waist')} value={g?.metrics?.vTaper} digits={2} />

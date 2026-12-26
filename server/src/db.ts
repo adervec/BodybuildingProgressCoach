@@ -87,9 +87,17 @@ CREATE INDEX IF NOT EXISTS idx_analyses_media ON pose_analyses(media_id);
 CREATE INDEX IF NOT EXISTS idx_bodycomp_athlete ON body_comp_entries(athlete_id, measured_at);
 `);
 
+// Upgrades for databases made by earlier versions (keep every step: an old backup must still open).
+function addColumn(table: string, col: string, ddl: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+addColumn('athletes', 'is_me', 'is_me INTEGER NOT NULL DEFAULT 0'); // 2026-12: "this athlete is me"
+
 export interface AthleteRow {
   id: number;
   name: string;
+  is_me: number;
   category: string;
   height_cm: number | null;
   notes: string | null;

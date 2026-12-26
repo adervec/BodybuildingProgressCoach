@@ -22,7 +22,7 @@ export function BigScore({ value, caption }: { value: number | null; caption?: s
       <div className="display" style={{ fontSize: 72, lineHeight: 1, color: scoreColor(value) }}>
         {value == null ? '—' : fmt.number(Math.round(value), 0)}
       </div>
-      <div className="kicker" style={{ marginTop: 8 }}>
+      <div className="card-title" style={{ marginTop: 8 }}>
         {caption ?? scoreWord(value)}
       </div>
     </div>
@@ -35,7 +35,7 @@ export function Delta({ value, unit = '', invert = false }: { value: number | nu
   const good = invert ? !positive : positive;
   if (Math.abs(value) < 0.05) return <span className="muted tiny">{t('no change')}</span>;
   return (
-    <span className={good ? 'delta-up' : 'delta-down'} style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>
+    <span className={good ? 'delta-up' : 'delta-down'} style={{ fontSize: 12 }}>
       {positive ? '▲' : '▼'} {fmt.fixed(Math.abs(value), 1)}
       {unit}
     </span>

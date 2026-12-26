@@ -4,7 +4,8 @@ import { t } from './i18n';
 export interface PoseDef {
   id: string;
   label: string;
-  group: 'men' | 'women';
+  /** men's / women's stage poses, or a 'look': a close-up of face, hands, feet, skin (no body landmarks). */
+  group: 'men' | 'women' | 'look';
   facing: 'front' | 'back' | 'side';
   /** Whether left/right symmetry is a primary judging criterion (weights scoring). */
   symmetric: boolean;
@@ -361,7 +362,51 @@ export const WOMENS_POSES: PoseDef[] = [
   },
 ];
 
-export const ALL_POSES: PoseDef[] = [...MENS_POSES, ...WOMENS_POSES];
+/**
+ * Appearance: the parts a stage pose doesn't show well, tracked the same way (dated photos,
+ * side by side, timelapse). No body landmarks: the AI review reads these photos directly.
+ */
+export const LOOK_POSES: PoseDef[] = [
+  { id: 'lookFace', label: 'Face, front', group: 'look', facing: 'front', symmetric: true,
+    reveals: 'Facial leanness, skin, puffiness and water retention.',
+    judgeSees: 'Jaw and cheekbone definition, under-eye puffiness, redness, breakouts.',
+    cues: ['Same spot, same light, every time: face a window', 'Relaxed face, mouth closed, eyes to the lens', 'Hair off the forehead; no filter, no beauty mode'] },
+  { id: 'lookFaceSide', label: 'Face, side', group: 'look', facing: 'side', symmetric: false,
+    reveals: 'Jawline and neck: where facial fat shows first.',
+    judgeSees: 'The line under the jaw, the neck, the profile of the cheek.',
+    cues: ['Turn 90 degrees; chin level, not raised', 'Shoulders relaxed so the neck is not tensed', 'Same side every time'] },
+  { id: 'lookSkin', label: 'Skin close-up', group: 'look', facing: 'front', symmetric: false,
+    reveals: 'Skin condition: texture, dryness, acne, stretch marks, scars, tan.',
+    judgeSees: 'Texture, colour evenness, spots and marks, and how they change.',
+    cues: ['Pick one area and keep to it (cheek, chest, shoulder, back)', 'Daylight from the side shows texture; no flash', 'Hold the phone the same distance away, about 20 cm'] },
+  { id: 'lookBack', label: 'Skin, back and shoulders', group: 'look', facing: 'back', symmetric: true,
+    reveals: 'Back and shoulder skin: breakouts, marks, tan lines.',
+    judgeSees: 'Spots and texture across the upper back and shoulders.',
+    cues: ['Ask a helper or use a timer and a mirror', 'Arms relaxed at the sides', 'Even light: no shadow across the back'] },
+  { id: 'lookHands', label: 'Hands, backs', group: 'look', facing: 'front', symmetric: true,
+    reveals: 'Vascularity, skin on the knuckles, calluses, nails.',
+    judgeSees: 'Veins, dryness or cracking, nail health.',
+    cues: ['Both hands flat on a plain surface, fingers spread a little', 'Phone straight above', 'Same time of day: veins change with warmth and pump'] },
+  { id: 'lookPalms', label: 'Hands, palms', group: 'look', facing: 'front', symmetric: true,
+    reveals: 'Calluses and torn skin from training grip.',
+    judgeSees: 'Callus build-up, tears, dryness.',
+    cues: ['Palms up, fingers straight', 'Phone straight above', 'Daylight, no flash'] },
+  { id: 'lookFeet', label: 'Feet, top', group: 'look', facing: 'front', symmetric: true,
+    reveals: 'Swelling, skin, nails.',
+    judgeSees: 'Puffiness around the ankles, skin and nail condition.',
+    cues: ['Stand on a plain floor, feet hip-width', 'Phone straight down from above', 'Same time of day: feet swell as it goes on'] },
+  { id: 'lookSoles', label: 'Feet, soles', group: 'look', facing: 'back', symmetric: true,
+    reveals: 'Calluses, dry or cracked heels, blisters.',
+    judgeSees: 'Heel and ball-of-foot skin.',
+    cues: ['Sit and raise the feet, soles to the lens', 'Even light, no shadow from the legs', 'Both feet in frame'] },
+  { id: 'lookHair', label: 'Hair and scalp', group: 'look', facing: 'back', symmetric: false,
+    reveals: 'Hairline and density over time.',
+    judgeSees: 'The hairline, the crown, thinning or regrowth.',
+    cues: ['Top of the head from above, or the hairline from the front', 'Dry hair, combed the same way', 'Same light every time'] },
+];
+
+export const ALL_POSES: PoseDef[] = [...MENS_POSES, ...WOMENS_POSES, ...LOOK_POSES];
+export const isLook = (id: string | null | undefined) => !!id && id.startsWith('look');
 
 /** Each division's actual mandatory / judged pose list, in call-out order. */
 // Division labels stay English here (module load); categoryLabel() translates them.
@@ -391,6 +436,22 @@ export function themeFor(c: Category): Theme {
 export function posesForCategory(c: Category): PoseDef[] {
   const ids = CATEGORY_META[c]?.poses ?? CATEGORY_META.men_bodybuilding.poses;
   return ids.map((id) => ALL_POSES.find((p) => p.id === id)).filter((p): p is PoseDef => !!p);
+}
+
+/**
+ * Every pose, for every athlete: the division's routine first, then the rest of the stage poses
+ * (men's and women's are open to anyone), then the appearance views. Labels are translated.
+ */
+export function poseGroups(c: Category | null | undefined): { label: string; poses: PoseDef[] }[] {
+  const routine = c ? posesForCategory(c) : [];
+  const taken = new Set(routine.map((p) => p.id));
+  const rest = (list: PoseDef[]) => list.filter((p) => !taken.has(p.id));
+  return [
+    { label: t('Your routine'), poses: routine },
+    { label: t("Men's poses"), poses: rest(MENS_POSES) },
+    { label: t("Women's poses"), poses: rest(WOMENS_POSES) },
+    { label: t('Appearance'), poses: LOOK_POSES },
+  ].filter((g) => g.poses.length);
 }
 
 export function findPose(id: string | null | undefined): PoseDef | undefined {

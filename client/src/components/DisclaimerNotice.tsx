@@ -69,7 +69,7 @@ export function DisclaimerNotice() {
       onClick={onBackdrop}
     >
       <div className="disclaimer-modal card solid" onClick={(e) => e.stopPropagation()}>
-        <p className="kicker" style={{ marginBottom: 10 }}>
+        <p className="card-title" style={{ marginBottom: 10 }}>
           {t('Please read')}
         </p>
         <h2 id="disclaimer-title" className="display" style={{ fontSize: 26, marginBottom: 14 }}>
@@ -78,7 +78,7 @@ export function DisclaimerNotice() {
 
         <div className="stack" style={{ gap: 10 }}>
           <p>
-            <strong>{t('Living Sculpture is a software tool — not medical, coaching, or legal advice')}</strong>{' '}
+            <strong>{t('Living Sculpture is a software tool, not medical, coaching or legal advice')}</strong>{' '}
             {t("and not a substitute for a doctor, certified coach, or trainer. It's made by a software developer, not a health professional.")}
           </p>
           <p className="muted tiny">
@@ -106,7 +106,7 @@ export function DisclaimerNotice() {
             .
           </p>
           <p className="tiny muted">
-            {t('More apps by this maker —')}{' '}
+            {t('More apps by this maker:')}{' '}
             <a href="https://adervec.github.io" target="_blank" rel="noopener noreferrer">
               adervec.github.io
             </a>
@@ -118,7 +118,7 @@ export function DisclaimerNotice() {
           {acked ? (
             <span className="tiny muted">{t("You've already acknowledged this.")}</span>
           ) : (
-            <span className="tiny muted">{t('Shown once — reopen anytime from the sidebar.')}</span>
+            <span className="tiny muted">{t('Shown once. Open it again any time from Settings.')}</span>
           )}
           <button className="btn primary" onClick={acknowledge} autoFocus>
             {acked ? t('Close') : t('I understand')}

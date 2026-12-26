@@ -18,7 +18,7 @@ export function PoseDiagram({ poseId, maxWidth = 200 }: { poseId: string; maxWid
   const svg = renderPoseSVG(poseId);
   if (!svg) {
     return (
-      <div className="pose-fig" style={{ maxWidth, opacity: 0.5, fontSize: 12, fontFamily: 'var(--mono)' }}>
+      <div className="pose-fig" style={{ maxWidth, opacity: 0.5, fontSize: 12 }}>
         {t('no diagram')}
       </div>
     );

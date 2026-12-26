@@ -124,7 +124,11 @@ export const localApi = {
           category: data.category && VALID_CATEGORIES.has(data.category) ? data.category : cur.category,
           height_cm: data.height_cm ?? cur.height_cm,
           notes: data.notes ?? cur.notes,
+          is_me: typeof data.is_me === 'boolean' ? data.is_me : !!cur.is_me,
         };
+        // Only one athlete is "me": marking one clears the others.
+        if (data.is_me === true)
+          for (const o of await getAll<Athlete>(t, 'athletes')) if (o.id !== id && o.is_me) await put(t, 'athletes', { ...o, is_me: false });
         await put(t, 'athletes', next);
         return next;
       }),

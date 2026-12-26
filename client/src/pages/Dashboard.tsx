@@ -1,11 +1,11 @@
-import { createElement, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useApp } from '../state/store';
 import { api } from '../api';
 import type { BodyComp, MediaAsset, PoseAnalysis } from '../lib/types';
 import { posesForCategory, poseLabel } from '../lib/poses';
-import { PageHead, EmptyState } from '../components/Layout';
+import { PageHead, EmptyState, SCREENS } from '../components/Layout';
 import { ScoreBar, Delta } from '../components/Score';
 import { Icon } from '../components/Icon';
 import { shortDate, formatDate, scoreColor } from '../lib/format';
@@ -15,7 +15,8 @@ import { setCoworkPanel } from '../lib/coworkQueue';
 import { latestCheckinReview, type CheckinReview } from '../lib/checkinReview';
 import { reviewFor } from '../lib/poseReview';
 import { photosEnabled, setPhotosEnabled, engineTakesPhotos } from '../lib/coworkPhotos';
-import { t, fmt } from '../lib/i18n';
+import { t, fmt, inputUnits } from '../lib/i18n';
+import { toKg } from '../lib/body';
 
 /** Put React nodes into a translated sentence at its {placeholders} (so markup never splits a sentence). */
 function fill(text: string, parts: Record<string, React.ReactNode>): React.ReactNode[] {
@@ -73,7 +74,7 @@ export function Dashboard() {
   const checkin = useMemo(() => latestCheckinReview(current?.name), [current, reviewTick]);
 
   const chartData = useMemo(
-    () => comp.map((c) => ({ date: shortDate(c.measured_at), weight: c.weight, bf: c.body_fat_pct })),
+    () => comp.map((c) => ({ date: shortDate(c.measured_at), weight: c.weight != null ? Math.round(inputUnits().fromKg(toKg(c.weight, c.weight_unit)!) * 10) / 10 : null, bf: c.body_fat_pct })),
     [comp]
   );
 
@@ -107,33 +108,31 @@ export function Dashboard() {
   if (!current) {
     return (
       <div>
-        <PageHead title={t('Welcome')} lede={t('Create or select an athlete to begin.')} />
+        <PageHead title={t('Welcome')} lede={t('Add yourself as the first athlete to begin. Mark that athlete as you, and the app opens on you.')} />
         <Link to="/athletes" className="btn primary">
-          <Icon name="athletes" size={14} /> {t('Go to athletes')}
+          <Icon name="athletes" size={14} /> {t('Add an athlete')}
         </Link>
-        <Appearance />
       </div>
     );
   }
 
   return (
     <div>
-      <PageHead kicker={t('Dashboard · {date}', { date: formatDate(latest?.measured_at) })} title={current.name} />
+      <ScreenTiles />
 
       {checkin ? (
         <CheckinCard day={checkin.day} r={checkin.review} />
       ) : (
-        <div className="banner" style={{ marginBottom: 26 }}>
-          <b>{t('Honest & fair by design.')}</b>{' '}
-          {t('Your cowork agent reads your posing photos the way a judge would: muscularity, conditioning, symmetry, proportion and presentation, and what changed since last time. Underneath, the app measures reproducible geometry (left/right balance and proportions) as an objective check.')}
-        </div>
+        <p className="banner" style={{ marginBottom: 16 }}>
+          {t('The AI judge reads each posing photo the way a judge would: muscularity, conditioning, symmetry, proportion and presentation, and what changed since last time. The app also measures left and right balance and proportions from the photo, as a check.')}
+        </p>
       )}
 
       {/* KPI row */}
       <div className="cards-grid" style={{ marginBottom: 22 }}>
-        <Kpi label={t('Weight')} value={latest?.weight != null ? fmt.number(latest.weight, 1) : '—'} unit={latest?.weight_unit ?? ''}>
+        <Kpi label={t('Weight')} value={latest?.weight != null ? fmt.weight(toKg(latest.weight, latest.weight_unit)!) : '—'}>
           {prev && latest?.weight != null && prev.weight != null && (
-            <Delta value={latest.weight - prev.weight} unit={latest.weight_unit} invert />
+            <Delta value={inputUnits().fromKg(toKg(latest.weight, latest.weight_unit)! - toKg(prev.weight, prev.weight_unit)!)} unit={inputUnits().w} invert />
           )}
         </Kpi>
         <Kpi label={t('Body fat')} value={latest?.body_fat_pct != null ? fmt.number(latest.body_fat_pct, 1) : '—'} unit="%">
@@ -141,8 +140,10 @@ export function Dashboard() {
             <Delta value={latest.body_fat_pct - prev.body_fat_pct} unit="%" invert />
           )}
         </Kpi>
-        <Kpi label={t('Lean mass')} value={latest?.lean_mass != null ? fmt.number(latest.lean_mass, 1) : '—'} unit={latest?.weight_unit ?? ''}>
-          {prev && latest?.lean_mass != null && prev.lean_mass != null && <Delta value={latest.lean_mass - prev.lean_mass} unit={latest.weight_unit} />}
+        <Kpi label={t('Lean mass')} value={latest?.lean_mass != null ? fmt.weight(toKg(latest.lean_mass, latest.weight_unit)!) : '—'}>
+          {prev && latest?.lean_mass != null && prev.lean_mass != null && (
+            <Delta value={inputUnits().fromKg(toKg(latest.lean_mass, latest.weight_unit)! - toKg(prev.lean_mass, prev.weight_unit)!)} unit={inputUnits().w} />
+          )}
         </Kpi>
         <Kpi label={t('Check-ins')} value={fmt.number(comp.length, 0)} unit={t('logged')} />
       </div>
@@ -151,19 +152,19 @@ export function Dashboard() {
         {/* Trend chart */}
         <div className="card">
           <div className="row spread" style={{ marginBottom: 12 }}>
-            <p className="kicker">{t('Body composition trend')}</p>
-            <Link to="/physique" className="btn sm">{t('Log / view')}</Link>
+            <p className="card-title">{t('Body composition trend')}</p>
+            <Link to="/physique" className="btn sm">{t('Open Physique')}</Link>
           </div>
           {chartData.length > 1 ? (
             <ResponsiveContainer width="100%" height={250}>
               <LineChart data={chartData} margin={{ top: 6, right: 10, left: -16, bottom: 0 }}>
                 <CartesianGrid stroke="var(--line-soft)" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-mute)' }} stroke="var(--line)" />
-                <YAxis yAxisId="w" tick={{ fontSize: 11, fill: 'var(--text-mute)' }} stroke="var(--line)" />
-                <YAxis yAxisId="bf" orientation="right" tick={{ fontSize: 11, fill: 'var(--text-mute)' }} stroke="var(--line)" />
+                <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--text-mute)' }} stroke="var(--line)" />
+                <YAxis yAxisId="w" tick={{ fontSize: 12, fill: 'var(--text-mute)' }} stroke="var(--line)" />
+                <YAxis yAxisId="bf" orientation="right" tick={{ fontSize: 12, fill: 'var(--text-mute)' }} stroke="var(--line)" />
                 <Tooltip contentStyle={{ background: 'var(--surface-solid)', border: '1px solid var(--line)', borderRadius: 4, fontSize: 12 }} />
                 <Line yAxisId="w" type="monotone" dataKey="weight" stroke="var(--accent-bright)" strokeWidth={2} dot={false} name={t('Weight')} />
-                <Line yAxisId="bf" type="monotone" dataKey="bf" stroke="var(--patina, #789081)" strokeWidth={2} dot={false} name={t('Body fat %')} strokeDasharray="4 3" />
+                <Line yAxisId="bf" type="monotone" dataKey="bf" stroke="var(--warn)" strokeWidth={2} dot={false} name={t('Body fat %')} strokeDasharray="4 3" />
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -173,7 +174,7 @@ export function Dashboard() {
 
         {/* Pose readiness */}
         <div className="card">
-          <p className="kicker" style={{ marginBottom: 14 }}>{t('Pose readiness')}</p>
+          <p className="card-title" style={{ marginBottom: 14 }}>{t('Pose readiness')}</p>
           {(() => {
             const shot = new Set(media.map((m) => m.pose_type).filter(Boolean));
             const all = posesForCategory(current.category);
@@ -188,7 +189,7 @@ export function Dashboard() {
                   ),
                 })}
                 {covered < all.length && (
-                  <> — <Link to="/mirror">{t('practice the rest in the Mirror →')}</Link></>
+                  <> <Link to="/mirror">{t('Practice the rest in Mirror')}</Link></>
                 )}
               </p>
             );
@@ -200,8 +201,8 @@ export function Dashboard() {
               ))}
               {focus && (
                 <div className="banner" style={{ marginTop: 14 }}>
-                  {fill(t('Focus next: {pose} — your lowest geometric form score.'), { pose: <b>{poseLabel(focus.pose.id)}</b> })}{' '}
-                  <Link to={`/pose?pose=${focus.pose.id}`}>{t('Open in Pose Studio →')}</Link>
+                  {fill(t('Focus next: {pose}, your lowest form score.'), { pose: <b>{poseLabel(focus.pose.id)}</b> })}{' '}
+                  <Link to={`/pose?pose=${focus.pose.id}`}>{t('Open in Pose Studio')}</Link>
                 </div>
               )}
             </>
@@ -219,7 +220,7 @@ export function Dashboard() {
       {/* Recent captures */}
       <div className="card" style={{ marginTop: 22 }}>
         <div className="row spread" style={{ marginBottom: 14 }}>
-          <p className="kicker">{t('Recent captures')}</p>
+          <p className="card-title">{t('Recent captures')}</p>
           <Link to="/capture" className="btn sm"><Icon name="plus" size={13} /> {t('Add')}</Link>
         </div>
         {media.length ? (
@@ -240,12 +241,10 @@ export function Dashboard() {
       </div>
       {loading && <p className="muted tiny" style={{ marginTop: 16 }}>{t('Loading…')}</p>}
 
-      <Appearance />
-
       <div style={{ marginTop: 24 }}>
-        <h3>{t('AI judge & coach · folder cowork')}</h3>
+        <h3>{t('AI judge and coach')}</h3>
         <p className="muted tiny" style={{ marginBottom: 10 }}>
-          {t('An agent you choose (Claude Desktop, CoworkSyncHub, or a person) works through a folder you pick: it judges each posing photo, reviews each check-in against your earlier photos, and coaches from the trend. You approve each reply before it is added, and can undo it. This app uploads nothing itself.')}
+          {t('Your AI runner works through your private cloud folder: it judges each posing and appearance photo, reviews each check-in against your earlier photos, and coaches from the trend. You approve each reply before it is added, and can undo it.')}
         </p>
         <PhotoSwitch />
         <div ref={coworkHost} />
@@ -286,7 +285,7 @@ function CheckinCard({ day, r }: { day: string; r: CheckinReview }) {
   return (
     <div className="card" style={{ marginBottom: 26 }}>
       <div className="row spread wrap" style={{ marginBottom: 10 }}>
-        <p className="kicker"><Icon name="ai" size={12} /> {t('Check-in review · {date}', { date: formatDate(day) })}</p>
+        <p className="card-title"><Icon name="ai" size={12} /> {t('Check-in review · {date}', { date: formatDate(day) })}</p>
         <span className="pill solid">{t('grade {grade}', { grade: r.grade })}</span>
       </div>
       <div className="row wrap" style={{ gap: 18, marginBottom: 12 }}>
@@ -312,24 +311,31 @@ function CheckinCard({ day, r }: { day: string; r: CheckinReview }) {
 function Kv({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div className="tiny" style={{ color: 'var(--text-mute)', fontFamily: 'var(--mono)', letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 10 }}>{k}</div>
+      <div className="tiny" style={{ color: 'var(--text-mute)', fontSize: 12 }}>{k}</div>
       <div style={{ fontSize: 15 }}>{v}</div>
     </div>
   );
 }
 
-/** Font and theme, reachable before any athlete exists. */
-function Appearance() {
+/** Home leads with a tile per screen (GymTracker's lead: no screen is just a list of links). */
+function ScreenTiles() {
+  // i18n-keys: Photos and videos | Grade a pose | Practice live | Weight and tape | Side by side | Progress reel | How to pose | Who you track | Sync and backup
+  const SUB: Record<string, string> = {
+    '/capture': 'Photos and videos', '/pose': 'Grade a pose', '/mirror': 'Practice live', '/physique': 'Weight and tape',
+    '/compare': 'Side by side', '/timelapse': 'Progress reel', '/guides': 'How to pose', '/athletes': 'Who you track', '/settings': 'Sync and backup',
+  };
   return (
-    <div style={{ marginTop: 24 }}>
-      <h3>{t('Font')}</h3>
-      {/* shared picker from https://adervec.github.io/font.js; the choice applies to every app by this maker */}
-      {createElement('app-font-picker')}
-      <div style={{ marginTop: 12 }}>
-        {/* shared theme list (font.js) plus this app's Ink and Marble; the choice is kept per app */}
-        {createElement('app-theme-picker', { label: t('Theme') })}
-      </div>
-    </div>
+    <nav className="tiles" style={{ marginBottom: 18 }} aria-label={t('Screens')}>
+      {SCREENS.filter((s) => s.to !== '/').map((s) => (
+        <Link key={s.to} to={s.to} className="tile">
+          <span className="t-ic" aria-hidden="true">{s.emoji}</span>
+          <span>
+            <span className="t-name" style={{ display: 'block' }}>{t(s.label)}</span>
+            <span className="t-sub">{t(SUB[s.to])}</span>
+          </span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -338,7 +344,7 @@ function Kpi({ label, value, unit, children }: { label: string; value: string; u
     <div className="card stat">
       <div className="num" style={{ color: value === '—' ? 'var(--text-mute)' : undefined }}>
         {value}
-        {unit && <span style={{ fontSize: 15, color: 'var(--text-dim)', marginInlineStart: 6, fontFamily: 'var(--mono)' }}>{unit}</span>}
+        {unit && <span style={{ fontSize: 15, color: 'var(--text-dim)', marginInlineStart: 6 }}>{unit}</span>}
       </div>
       <div className="lab">{label}</div>
       {children && <div style={{ marginTop: 8 }}>{children}</div>}

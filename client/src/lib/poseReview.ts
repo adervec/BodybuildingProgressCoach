@@ -20,12 +20,16 @@ export const POSE_REVIEW_CHANNEL = 'pose-review';
 export const POSE_REVIEW_BATCH = 8; // photos per request: enough to be useful, small enough to read well
 
 /** The judging criteria, each scored 0-10. */
-export const CRITERIA = ['muscularity', 'conditioning', 'symmetry', 'proportion', 'presentation', 'execution'] as const;
+export const STAGE_CRITERIA = ['muscularity', 'conditioning', 'symmetry', 'proportion', 'presentation', 'execution'] as const;
+/** Appearance photos (face, hands, feet, skin, hair) are read on these instead. */
+export const LOOK_CRITERIA = ['skin', 'leanness', 'water', 'vascularity'] as const;
+export const CRITERIA = [...STAGE_CRITERIA, ...LOOK_CRITERIA] as const;
 export type Criterion = (typeof CRITERIA)[number];
-// i18n-keys: Muscularity | Conditioning | Symmetry | Proportion | Presentation | Execution
+// i18n-keys: Muscularity | Conditioning | Symmetry | Proportion | Presentation | Execution | Skin | Leanness | Water and swelling | Vascularity
 export const CRITERION_LABEL: Record<Criterion, string> = {
   muscularity: 'Muscularity', conditioning: 'Conditioning', symmetry: 'Symmetry',
   proportion: 'Proportion', presentation: 'Presentation', execution: 'Execution',
+  skin: 'Skin', leanness: 'Leanness', water: 'Water and swelling', vascularity: 'Vascularity',
 };
 
 export interface PoseReview {
@@ -92,6 +96,7 @@ export function buildReviewPayload(data: ReviewData, sent: Set<string> = new Set
       return {
         sessionId: m.file_name,
         at: m.captured_at,
+        kind: m.pose_type?.startsWith('look') ? 'appearance' : 'pose',
         pose: m.pose_type,
         poseName: poseLabel(m.pose_type ?? ''),
         photo: sent.has(m.file_name) ? photoPath(POSE_REVIEW_CHANNEL, m.file_name) : null,
@@ -129,6 +134,18 @@ criterion 0-10 (10 = elite stage standard, 5 = a solid regular trainee):
 5. presentation: posture, tension held, skin, lighting, nothing hidden by the angle or the framing.
 6. execution: how well this pose is hit (lat spread, twist, leg flex, foot placement) against the
    division's standard.
+APPEARANCE PHOTOS (\`kind\` is "appearance": face, skin close-up, back skin, hands, palms, feet, soles,
+hair) have no geometry. Read them as a careful observer of condition, not a stage judge, and score
+only what the photo shows, each 0-10 (10 = excellent):
+- skin: clarity, texture, dryness or cracking, breakouts, calluses, nails.
+- leanness: facial and local leanness (jaw, cheeks, the backs of the hands); skip where it does not apply.
+- water: puffiness and swelling (under the eyes, ankles, feet).
+- vascularity: visible veins (hands, forearms); skip where it does not apply.
+Put them in \`scores\` under those four names, leave the stage criteria out, and use \`lagging\` for
+what needs care. Compare with earlier photos of the same view in \`priorReviews\` when you can.
+Describe what you see; never diagnose. If something looks like it needs a doctor (a changing mole,
+an infection, a wound that is not healing), say plainly that it is worth showing a doctor.
+
 Then a letter grade A to F (+/- allowed), the lagging body parts by name, what is strong, what to
 fix, and one concrete thing to drill before the next photo. When there is no photo (photosIncluded
 false), grade from the numbers only and say so in the summary. Be honest and specific, encouraging,

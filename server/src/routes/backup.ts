@@ -112,18 +112,19 @@ function importInto(athletes: BundleAthlete[], upsert: boolean) {
     let athleteId = qGet<{ id: number }>('SELECT id FROM athletes WHERE name = ? COLLATE NOCASE', [name])?.id;
     if (!athleteId) {
       athleteId = Number(
-        qRun('INSERT INTO athletes(name, category, height_cm, notes, created_at) VALUES(?,?,?,?,COALESCE(?, datetime(\'now\')))', [
+        qRun('INSERT INTO athletes(name, category, height_cm, notes, is_me, created_at) VALUES(?,?,?,?,?,COALESCE(?, datetime(\'now\')))', [
           name,
           a.category || 'men_bodybuilding',
           a.height_cm ?? null,
           a.notes ?? null,
+          a.is_me ? 1 : 0,
           a.created_at ?? null,
         ]).lastInsertRowid
       );
       added.athletes++;
     } else if (upsert) {
-      qRun('UPDATE athletes SET name = ?, category = COALESCE(?, category), height_cm = ?, notes = ? WHERE id = ?', [
-        name, a.category || null, a.height_cm ?? null, a.notes ?? null, athleteId,
+      qRun('UPDATE athletes SET name = ?, category = COALESCE(?, category), height_cm = ?, notes = ?, is_me = ? WHERE id = ?', [
+        name, a.category || null, a.height_cm ?? null, a.notes ?? null, a.is_me ? 1 : 0, athleteId,
       ]);
     }
 

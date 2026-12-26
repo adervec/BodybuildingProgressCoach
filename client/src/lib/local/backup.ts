@@ -92,13 +92,14 @@ export async function importBundle(bundle: unknown, opts: { upsert?: boolean } =
             category: a.category || 'men_bodybuilding',
             height_cm: a.height_cm ?? null,
             notes: a.notes ?? null,
+            is_me: !!a.is_me,
             created_at: a.created_at || now(),
           })
         );
         added.athletes++;
       } else if (opts.upsert) {
         const cur = all.find((x) => x.id === athleteId)!;
-        await put(t, 'athletes', { ...cur, name, category: a.category || cur.category, height_cm: a.height_cm ?? null, notes: a.notes ?? null });
+        await put(t, 'athletes', { ...cur, name, category: a.category || cur.category, height_cm: a.height_cm ?? null, notes: a.notes ?? null, is_me: !!a.is_me });
       }
 
       const existingMedia = await getAll<Row>(t, 'media');

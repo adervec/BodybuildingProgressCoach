@@ -95,6 +95,13 @@ on any origin other than `localhost` or the project's published origin.
 
 ---
 
+## gifenc 1.0.3
+
+Bundled into the app build for GIF export of timelapses (client/src/lib/timelapse.ts).
+Copyright (c) 2021 Matt DesLauriers. MIT License: https://github.com/mattdesl/gifenc/blob/main/LICENSE.md
+
+---
+
 ## Trademarks
 
 Product names, logos, brands, competitions (e.g. "Mr. Olympia," "Ms. Olympia"),

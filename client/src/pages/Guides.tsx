@@ -11,10 +11,10 @@ import { t } from '../lib/i18n';
 
 // BASE_URL so the guides resolve under a subpath too (the Pages build serves them from public/).
 // Labels stay English here (module load); translate where shown: t(g.label).
-// i18n-keys: The Sandow Plates (Men) | The Atalanta Plates (Women)
+// i18n-keys: Men's posing guide | Women's posing guide
 const GUIDES = [
-  { key: 'men', label: 'The Sandow Plates (Men)', src: `${import.meta.env.BASE_URL}guides/posing-guide.html` },
-  { key: 'women', label: 'The Atalanta Plates (Women)', src: `${import.meta.env.BASE_URL}guides/posing-guide-women.html` },
+  { key: 'men', label: "Men's posing guide", src: `${import.meta.env.BASE_URL}guides/posing-guide.html` },
+  { key: 'women', label: "Women's posing guide", src: `${import.meta.env.BASE_URL}guides/posing-guide-women.html` },
 ];
 
 /* Styles for what we inject into the guide document — it has no idea we exist. */
@@ -120,9 +120,8 @@ export function Guides() {
   return (
     <div>
       <PageHead
-        kicker={t('Reference')}
-        title={t('The Posing Guides')}
-        lede={t('The same criteria and ideal forms this app scores against — read in full. Every analysis in the app traces back to these plates.')}
+        title={t('Guides')}
+        lede={t('The judging criteria and ideal forms the app scores against, in full.')}
       />
       <div className="row wrap" style={{ gap: 8, marginBottom: 12 }}>
         {GUIDES.map((g) => (
@@ -137,7 +136,7 @@ export function Guides() {
       <p className="tiny muted" style={{ marginBottom: 14 }}>
         {current
           ? t("Each plate's empty frame is filled with {name}'s most recent shot of that pose — drop a photo onto a frame (or tap it) to add one, tagged automatically.", { name: current.name })
-          : t('Pick an athlete to see your own photos set into the plates.')}
+          : t('Pick an athlete to see your own photos set into the guide.')}
       </p>
       <input
         ref={fileInput}
